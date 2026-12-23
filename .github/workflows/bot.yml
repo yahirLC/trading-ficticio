@@ -11,14 +11,16 @@ concurrency:
 jobs:
   ciclo:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: python3 bot.py
+      - run: python3 torneo.py
+        if: always()
       - name: Guardar el libro
         if: always()
         run: |
-          git add docs/libro.jsonl docs/pulso.json
+          git add docs/*.jsonl docs/*.json
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
