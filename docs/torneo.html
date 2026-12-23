@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Torneo de técnicas de trading ficticio</title>
+<title>Cuentas ficticias por técnica</title>
 <style>
-:root{color-scheme:light dark;--fondo:#f5f5f3;--sup:#fff;--t1:#191919;--t2:#666;--linea:#e4e4e1;--mas:#257de0;--menos:#dc3c3d}
-@media(prefers-color-scheme:dark){:root{--fondo:#101010;--sup:#191919;--t1:#efefef;--t2:#9c9c9c;--linea:#303030;--mas:#338ced;--menos:#eb6263}}
+:root{color-scheme:light dark;--fondo:#f5f5f3;--sup:#fff;--t1:#191919;--t2:#666;--linea:#e4e4e1;--mas:#257de0;--menos:#dc3c3d;--s2:#f47230}
+@media(prefers-color-scheme:dark){:root{--fondo:#101010;--sup:#191919;--t1:#efefef;--t2:#9c9c9c;--linea:#303030;--mas:#338ced;--menos:#eb6263;--s2:#e76624}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--fondo);color:var(--t1);font:16px/1.45 system-ui,sans-serif}
 main{max-width:760px;margin:auto;padding:20px 16px 48px}
@@ -16,31 +16,42 @@ a{color:var(--mas)}.sub{color:var(--t2);font-size:.875rem;margin:0}
 section{background:var(--sup);border:1px solid var(--linea);border-radius:12px;padding:16px;margin-top:16px}
 .ctl{display:grid;gap:12px;margin-top:16px}@media(min-width:600px){.ctl{grid-template-columns:1fr 1fr}}
 label{font-size:.875rem;color:var(--t2)}select{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;color:var(--t1);background:var(--sup);border:1px solid var(--linea);border-radius:8px}
-.fila{display:grid;grid-template-columns:minmax(0,1fr) 84px 72px;gap:10px;align-items:center;width:100%;padding:9px 0;border:0;border-top:1px solid var(--linea);background:none;color:inherit;font:inherit;text-align:left}
+.fila{display:grid;grid-template-columns:minmax(0,1fr) 56px 104px;gap:10px;align-items:center;width:100%;padding:9px 0;border:0;border-top:1px solid var(--linea);background:none;color:inherit;font:inherit;text-align:left}
 button.fila{cursor:pointer}button.fila:hover{background:var(--fondo)}
 .fila small{display:block;color:var(--t2);font-size:.78rem}.fila b{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
 .fila.ref{font-style:italic}
 .barra{position:relative;height:10px}.barra:before{content:"";position:absolute;left:50%;top:-4px;bottom:-4px;border-left:1px solid var(--t2)}
 .barra i{position:absolute;top:0;height:10px}
+.fila b small{font-weight:400}
+#total{font-size:2.2rem;font-weight:650;line-height:1.2}
+.datos{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}.datos b{display:block}
+h3{font-size:.95rem;margin:20px 0 4px}.ley{display:flex;gap:16px;font-size:.875rem;color:var(--t2)}
+.ley i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+#graf{position:relative;touch-action:pan-y;margin-top:12px}svg{display:block;width:100%}
+#tip{position:absolute;top:0;pointer-events:none;background:var(--sup);border:1px solid var(--linea);border-radius:8px;padding:6px 9px;font-size:.8rem;white-space:nowrap}
 .lista{margin-top:12px}dl{margin:12px 0 0}dt{font-weight:600;margin-top:10px}dd{margin:0;color:var(--t2);font-size:.9rem}
 </style>
 </head>
 <body>
 <main>
 <a href="./">← Cuenta principal</a>
-<h1>Torneo de técnicas</h1>
-<p class="sub">Dinero ficticio con precios reales. No es una recomendación de inversión.</p>
+<h1>Una cuenta por técnica</h1>
+<p class="sub">Cada una empezó con $10,000 ficticios, repartidos en partes iguales entre <span id="na">53</span> activos, y decide sola cuándo comprar o vender. No es una recomendación de inversión.</p>
 <p id="error" role="alert" hidden></p>
-<div class="ctl">
-<label>Resultados<select id="modo"><option value="vivo">En vivo, desde que empezó</option><option value="ano">Prueba con el último año</option></select></label>
-<label>Activos<select id="grupo"><option value="">Todos</option></select></label>
-</div>
+<div class="ctl"><label>Resultados<select id="modo"><option value="vivo">En vivo</option><option value="ano">Prueba con el último año</option></select></label></div>
 <p class="sub" id="aviso" style="margin-top:12px"></p>
-<section><h2>Técnicas</h2><p class="sub">Promedio en los activos elegidos. Toca una para ver el detalle.</p><div class="lista" id="tecnicas"></div></section>
-<section id="det" tabindex="-1" hidden><h2 id="dt"></h2><p class="sub" id="ds"></p><div class="lista" id="dl"></div></section>
-<section><h2>Activos</h2><p class="sub">Resultado de comprar y mantener. Toca uno para comparar sus técnicas.</p><div class="lista" id="activos"></div></section>
+<section><h2>Cuentas</h2><p class="sub">Toca una para ver su saldo, posiciones y movimientos.</p><div class="lista" id="tecnicas"></div></section>
+<section id="det" tabindex="-1" hidden><h2 id="dt"></h2><p class="sub" id="ds"></p>
+<div id="cta"><div id="total"></div><p class="sub" id="gan"></p>
+<div class="datos"><div><span class="sub">Efectivo</span><b id="efe"></b></div><div><span class="sub">Invertido</span><b id="inv"></b></div></div>
+<div id="gr"><div class="ley"><span><i style="background:var(--mas)"></i>Esta cuenta</span><span id="l2"><i style="background:var(--s2)"></i>Comprar y mantener</span></div>
+<div id="graf"><svg id="svg" role="img" aria-label="Valor de la cuenta en el tiempo"></svg><div id="tip" hidden></div></div></div>
+<h3>Últimos movimientos</h3><div id="mov"></div></div>
+<h3 id="tl"></h3><div class="lista" id="dl"></div></section>
+<section><h2>Activos</h2><p class="sub">Ganancia de comprar y mantener. Toca uno para comparar las cuentas en él.</p>
+<label style="display:block;margin-top:12px">Grupo<select id="grupo"><option value="">Todos</option></select></label><div class="lista" id="activos"></div></section>
 <section><h2>Técnicas famosas que no están</h2><dl>
-<dt>Scalping, order flow y market making</dt><dd>Necesitan datos y ejecución en segundos; una revisión por hora no sirve.</dd>
+<dt>Scalping, order flow y market making</dt><dd>Necesitan datos y ejecución en segundos; una revisión cada hora no sirve.</dd>
 <dt>Arbitraje y pares</dt><dd>Requieren operar dos mercados a la vez o vender en corto.</dd>
 <dt>Ondas de Elliott, Wyckoff, Smart Money y figuras chartistas</dt><dd>Dependen de interpretar el gráfico; no hay una regla única que se pueda comprobar.</dd>
 <dt>Martingala y grid</dt><dd>Suben la apuesta al perder o acumulan en la caída; pueden vaciar la cuenta.</dd>
@@ -49,36 +60,68 @@ button.fila{cursor:pointer}button.fila:hover{background:var(--fondo)}
 <section><h2>Control</h2><p class="sub" id="control"></p></section>
 </main>
 <script>
-const $=i=>document.getElementById(i),pct=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toFixed(1)+'%',prom=a=>a.reduce((x,y)=>x+y,0)/a.length;
-const fecha=t=>new Date(t*1000).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-let D,sel=null;
-function fila(n,sub,v,max,clic,ref){
-  const f=document.createElement(clic?'button':'div'),a=document.createElement('span'),s=document.createElement('small'),g=document.createElement('span'),i=document.createElement('i'),b=document.createElement('b');
-  f.className='fila'+(ref?' ref':'');a.textContent=n;s.textContent=sub;a.append(s);
-  const w=Math.min(50,Math.abs(v)/max*50);g.className='barra';i.style.cssText=`width:${w}%;${v>=0?'left:50%;border-radius:0 4px 4px 0':'right:50%;border-radius:4px 0 0 4px'};background:var(${v>=0?'--mas':'--menos'})`;
-  g.append(i);b.textContent=pct(v);f.append(a,g,b);if(clic)f.onclick=clic;return f}
-function poner(id,filas){const m=Math.max(1,...filas.map(x=>Math.abs(x.v)));$(id).replaceChildren(...filas.sort((a,b)=>b.v-a.v).map(x=>fila(x.n,x.s,x.v,m,x.c,x.r)))}
+const $=i=>document.getElementById(i),usd=(x,d=2)=>x.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:d,maximumFractionDigits:d});
+const sig=(x,d=2)=>{const a=usd(Math.abs(x),d);return(/[1-9]/.test(a)?x>0?'+':'−':'')+a},pct=x=>{const a=Math.abs(x).toFixed(2);return(+a?x>0?'+':'−':'')+a+'%'};
+const fecha=t=>new Date(t*1000).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
+let D,H=[],M=[],madre,sel=null,parte,puntos=[],X;
+function el(t,c,x){const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
+function fila(x,max){
+  const f=el(x.c?'button':'div','fila'+(x.r?' ref':'')),a=el('span','',x.n),g=el('span','barra'),i=el('i'),b=el('b','',x.d);
+  a.append(el('small','',x.s));const w=Math.min(50,Math.abs(x.v)/max*50);
+  i.style.cssText=`width:${w}%;${x.v>=0?'left:50%;border-radius:0 4px 4px 0':'right:50%;border-radius:4px 0 0 4px'};background:var(${x.v>=0?'--mas':'--menos'})`;
+  g.append(i);b.append(el('small','',x.e));f.append(a,g,b);if(x.c)f.onclick=x.c;return f}
+function poner(id,filas){const m=Math.max(.01,...filas.map(x=>Math.abs(x.v)));$(id).replaceChildren(...filas.sort((a,b)=>b.v-a.v).map(x=>fila(x,m)))}
+const est=(x,k)=>$('modo').value!='vivo'?'':x.dentro.includes(k)?'Comprado':'En efectivo';
 function pintar(){
-  const m=$('modo').value,g=$('grupo').value,act=Object.entries(D.activos).filter(([,x])=>!g||x.grupo==g),tec=Object.entries(D.tecnicas);
-  $('aviso').textContent=m=='vivo'?`Empezó el ${fecha(D.inicio)}. Al inicio casi todo está cerca de 0% o refleja solo comisiones.`
-    :'Calculado hacia atrás, ya conociendo los precios: sirve como contexto, no como prueba de que funcione. Entre tantas combinaciones, alguna sale bien por pura suerte.';
-  poner('tecnicas',tec.map(([k,[n,f]])=>{const v=act.map(([,x])=>x[m][k]),gana=act.filter(([,x])=>x[m][k]>x[m].mantener).length;
-    return{n,s:f+(k=='mantener'?'':` · supera a mantener en ${gana} de ${act.length}`),v:prom(v),r:f=='Referencia',c:()=>ver('t',k)}}));
-  poner('activos',act.map(([k,x])=>({n:x.nombre,s:`${k.replace(/\..*/,'')} · ${x.precio.toLocaleString('en-US',{maximumSignificantDigits:6})} ${x.moneda}${x.pendiente?' · orden pendiente':''}`,v:x[m].mantener,c:()=>ver('a',k)})));
+  const m=$('modo').value,A=Object.entries(D.activos),T=Object.entries(D.tecnicas),g=$('grupo').value;parte=10000/A.length;$('na').textContent=A.length;
+  const gana=k=>A.reduce((s,[,x])=>s+x[m][k],0)*parte/100;
+  $('aviso').textContent=m=='vivo'?`Empezaron el ${fecha(D.inicio)}. Las primeras pérdidas suelen ser solo comisiones de compra.`
+    :'Calculado hacia atrás con velas diarias, ya conociendo los precios: sirve como contexto, no como prueba. Entre tantas cuentas, alguna sale bien por pura suerte.';
+  const fs=T.map(([k,[n,f]])=>{const v=gana(k);return{n,s:f,v,d:usd(10000+v),e:`${sig(v)} (${pct(v/100)})`,r:f=='Referencia',c:()=>ver('t',k)}});
+  if(m=='vivo'&&madre!=null)fs.push({n:'Cuenta madre',s:'Solo Bitcoin, 4 medias',v:madre-10000,d:usd(madre),e:`${sig(madre-10000)} (${pct(madre/100-100)})`,c:()=>location.href='./'});
+  poner('tecnicas',fs);
+  const item=(n,s,p,c,r)=>({n,s,v:p*parte/100,d:sig(p*parte/100),e:pct(p),c,r});
+  poner('activos',A.filter(([,x])=>!g||x.grupo==g).map(([k,x])=>item(x.nombre,`${k.replace(/\..*/,'')} · ${x.precio.toLocaleString('en-US',{maximumSignificantDigits:7})} ${x.moneda}${x.pendiente?' · orden pendiente':''}`,x[m].mantener,()=>ver('a',k))));
   $('det').hidden=!sel;if(!sel)return;
-  const[t,k]=sel;
-  if(t=='t'){$('dt').textContent=D.tecnicas[k][0];$('ds').textContent=D.tecnicas[k][2];
-    poner('dl',act.map(([,x])=>({n:x.nombre,s:x.dentro.includes(k)?'Dentro':'En efectivo',v:x[m][k]})))}
-  else{const x=D.activos[k];$('dt').textContent=x.nombre;$('ds').textContent=`${x.senal.length} de ${tec.length} técnicas dicen "dentro" ahora.`;
-    poner('dl',tec.map(([q,[n,f]])=>({n,s:x.dentro.includes(q)?'Dentro':'En efectivo',v:x[m][q],r:f=='Referencia'})))}
+  const[t,k]=sel;$('cta').hidden=t!='t';
+  if(t=='t'){
+    const v=gana(k),inv=A.reduce((s,[,x])=>s+(x.dentro.includes(k)?100+x.vivo[k]:0),0)*parte/100,vivo=m=='vivo';
+    $('dt').textContent=D.tecnicas[k][0];$('ds').textContent=D.tecnicas[k][2];$('total').textContent=usd(10000+v);
+    $('gan').textContent=`${v>=.005?'Ha ganado':v<=-.005?'Ha perdido':'Sin cambio:'} ${usd(Math.abs(v))} (${pct(v/100)})${vivo?'':' en el último año, según la prueba'}`;
+    document.querySelector('.datos').hidden=!vivo;document.querySelector('.datos').style.display=vivo?'':'none';
+    $('inv').textContent=usd(inv);$('efe').textContent=usd(10000+v-inv);
+    puntos=vivo?[{t:D.inicio,a:10000,b:10000},...H.map(h=>({t:h.t,a:h.total[k],b:h.total.mantener}))]:[];$('gr').hidden=puntos.length<2;$('l2').hidden=k=='mantener';if(puntos.length>1)dibujar();
+    const mv=M.filter(x=>k in x.cambios);$('mov').replaceChildren(...(mv.length?mv.slice(-25).reverse().map(x=>el('p','sub',`${fecha(x.t)} · ${x.cambios[k]?'Compra':'Vende'} ${D.activos[x.a]?.nombre||x.a} a ${x.p.toLocaleString('en-US',{maximumSignificantDigits:7})} ${D.activos[x.a]?.moneda||''}`)):[el('p','sub','Todavía no hay operaciones ejecutadas.')]));
+    if(mv.length>25)$('mov').append(el('p','sub',`Y ${mv.length-25} anteriores.`));
+    $('tl').textContent='Por activo';poner('dl',A.map(([,x])=>item(x.nombre,est(x,k),x[m][k])))}
+  else{const x=D.activos[k];$('dt').textContent=x.nombre;$('ds').textContent=`${x.senal.length} de ${T.length} técnicas dan señal clara de estar dentro. Cada cuenta le asignó ${usd(parte)}.`;
+    $('tl').textContent='Por cuenta';poner('dl',T.map(([q,[n,f]])=>item(n,est(x,q),x[m][q],null,f=='Referencia')))}
 }
+function dibujar(sx){
+  const W=$('graf').clientWidth,A=200,m={l:62,r:8,t:10,b:24},a=puntos[0].t,z=puntos.at(-1).t,ser=sel[1]=='mantener'?[['a','--mas']]:[['b','--s2'],['a','--mas']];
+  if(!W)return;const vs=puntos.flatMap(p=>ser.map(q=>p[q[0]]));let lo=Math.min(...vs),hi=Math.max(...vs),e=Math.max((hi-lo)*.1,4);lo-=e;hi+=e;
+  X=t=>m.l+(t-a)/(z-a||1)*(W-m.l-m.r);const Y=v=>m.t+(hi-v)/(hi-lo)*(A-m.t-m.b);let s='';
+  for(let i=0;i<4;i++){const v=lo+(hi-lo)*(i+.5)/4;s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--linea)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--t2)">${usd(v,0)}</text>`}
+  s+=`<text x="${m.l}" y="${A-6}" font-size="11" fill="var(--t2)">${fecha(a)}</text><text x="${W-m.r}" y="${A-6}" text-anchor="end" font-size="11" fill="var(--t2)">último dato</text>`;
+  for(const[q,c]of ser)s+=`<polyline fill="none" stroke="var(${c})" stroke-width="2" stroke-linejoin="round" points="${puntos.map(p=>X(p.t)+','+Y(p[q])).join(' ')}"/>`;
+  if(sx){s+=`<line x1="${X(sx.t)}" x2="${X(sx.t)}" y1="${m.t}" y2="${A-m.b}" stroke="var(--t2)"/>`;for(const[q,c]of ser)s+=`<circle cx="${X(sx.t)}" cy="${Y(sx[q])}" r="4" fill="var(${c})" stroke="var(--sup)" stroke-width="2"/>`}
+  $('svg').setAttribute('viewBox',`0 0 ${W} ${A}`);$('svg').innerHTML=s;$('tip').hidden=!sx;
+  if(sx){$('tip').innerText=`${fecha(sx.t)}\nCuenta: ${usd(sx.a)}`+(ser.length>1?`\nMantener: ${usd(sx.b)}`:'');const w=$('tip').offsetWidth;$('tip').style.left=Math.max(0,Math.min(W-w,X(sx.t)<W/2?X(sx.t)+10:X(sx.t)-w-10))+'px'}
+}
+$('graf').onpointermove=$('graf').onpointerdown=e=>{if(puntos.length<2)return;const x=e.clientX-$('graf').getBoundingClientRect().left;dibujar(puntos.reduce((a,b)=>Math.abs(X(b.t)-x)<Math.abs(X(a.t)-x)?b:a))};
+$('graf').onpointerleave=()=>puntos.length>1&&dibujar();addEventListener('resize',()=>sel&&puntos.length>1&&dibujar());
 function ver(t,k){sel=[t,k];pintar();$('det').scrollIntoView({behavior:'smooth'});$('det').focus({preventScroll:true})}
+const lineas=t=>t.trim().split('\n').filter(Boolean).map(x=>JSON.parse(x));
+async function traer(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error(u+' '+r.status);return r.text()}
 async function cargar(){try{
-  const r=await fetch('torneo.json',{cache:'no-store'});if(!r.ok)throw Error(r.status);const nuevo=!D;D=await r.json();
-  if(nuevo){$('grupo').append(...[...new Set(Object.values(D.activos).map(x=>x.grupo))].map(g=>new Option(g,g)));if(Date.now()/1000-D.inicio<7*86400)$('modo').value='ano'}
+  const[d,h,l,m]=await Promise.all([traer('torneo.json'),traer('historia.jsonl').catch(()=>''),traer('torneo.jsonl'),traer('libro.jsonl').catch(()=>'')]);
+  const nuevo=!D;D=JSON.parse(d);H=lineas(h);const L=lineas(l),o={};
+  for(const x of L)if(x.tipo=='orden')o[x.n]=x;M=L.filter(x=>x.tipo=='precio').map(x=>({t:x.dia,a:x.activo,p:x.precio,cambios:o[x.orden].cambios})).sort((a,b)=>a.t-b.t);
+  const u=lineas(m).filter(x=>x.tipo=='ejecucion').pop();madre=u&&D.activos.BTC?u.usd+u.btc*D.activos.BTC.precio:null;
+  if(nuevo)$('grupo').append(...[...new Set(Object.values(D.activos).map(x=>x.grupo))].map(g=>new Option(g,g)));
   const viejo=Date.now()/1000-D.epoch>3*3600,fa=Object.keys(D.fallas);
-  $('control').textContent=(D.diferencias.length?'⚠ Precios que no coinciden: '+D.diferencias.join(', ')+'. ':`✓ ${D.comprobados} precios de los últimos 7 días comprobados, sin diferencias. `)+(viejo?'⚠ Lleva horas sin actualizarse. ':'')+`Actualizado: ${fecha(D.epoch)}. ${D.registros} registros sellados.`+(fa.length?' Sin datos ahora: '+fa.join(', ')+'.':'')+' No se cuentan dividendos ni tipo de cambio.';
-  pintar();$('error').hidden=true}catch(e){$('error').hidden=false;$('error').textContent='No se pudo cargar el torneo. Se intentará de nuevo solo.';console.error(e)}}
+  $('control').textContent=(D.diferencias.length?'⚠ Precios que no coinciden: '+D.diferencias.join(', ')+'. ':D.comprobados?`✓ ${D.comprobados} precios de los últimos 7 días comprobados, sin diferencias. `:'Aún no hay precios de ejecución por comprobar. ')+(viejo?'⚠ Lleva horas sin actualizarse. ':'')+`Actualizado: ${fecha(D.epoch)}. ${D.registros} registros sellados.`+(fa.length?' Sin datos ahora: '+fa.join(', ')+'.':'')+' No se cuentan dividendos ni tipo de cambio: cada activo suma por su cambio porcentual.';
+  pintar();$('error').hidden=true}catch(e){$('error').hidden=false;$('error').textContent='No se pudieron cargar las cuentas. Se intentará de nuevo solo.';console.error(e)}}
 $('modo').onchange=$('grupo').onchange=pintar;cargar();setInterval(()=>document.hidden||cargar(),300000);
 </script>
 </body>

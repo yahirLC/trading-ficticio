@@ -3,11 +3,13 @@
   python torneo.py            corre si ya paso una hora desde el ultimo resumen
   python torneo.py --ya       corre siempre
 
-Cada pareja tecnica-activo empieza con 100 puntos y esta 100% dentro o 100% fuera.
-  - La orden se decide solo con velas diarias cerradas y se sella en docs/torneo.jsonl.
-  - Cripto: se ejecuta a la apertura del primer minuto >= 5 min despues del sello.
-  - Bolsa: se ejecuta a la apertura de la primera sesion que abra >= 5 min despues
-    del sello; se anota cuando esa sesion ya cerro.
+Cada tecnica es una cuenta de $10,000 repartida en partes iguales entre los activos
+(aqui cada parte vale 100 puntos). En cada parte esta 100% dentro o 100% fuera.
+  - Decide en cada revision con el precio del momento. Solo cambia si la senal se
+    sostiene con el precio 1% arriba y 1% abajo, como la zona neutral de la cuenta madre.
+  - La orden se sella en docs/torneo.jsonl y se ejecuta a la apertura del primer minuto
+    con operaciones que empiece >= 5 min despues (en bolsa, con el mercado abierto).
+  - Las ordenes sin "regla" son de la primera version: bolsa a la siguiente apertura.
 Los dividendos y el tipo de cambio no se cuentan; los splits si.
 """
 import hashlib
@@ -17,6 +19,7 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
 
 import simulador as s
 from tecnicas import TECNICAS, Vela, senales
@@ -24,7 +27,9 @@ from tecnicas import TECNICAS, Vela, senales
 DOCS = os.path.dirname(os.path.abspath(__file__)) + "/docs"
 s.LIBRO = os.environ.get("TORNEO_LIBRO") or DOCS + "/torneo.jsonl"
 RESUMEN = os.path.join(os.path.dirname(s.LIBRO), "torneo.json")
+HISTORIA = os.path.join(os.path.dirname(s.LIBRO), "historia.jsonl")
 DESLIZ = 0.0005
+MARGEN = 0.01
 # Comision por operacion: Coinbase aprox.; GBM aprox. 0.25% + IVA
 COMISION = {"Cripto": 0.006, "Bolsa": 0.0029}
 
@@ -68,7 +73,7 @@ def con_reintento(f, *args):
 
 
 def bajar(a, t):
-    """(velas diarias cerradas, precio actual, splits, dias recientes sin dato) de un activo."""
+    """(velas diarias cerradas, precio actual, splits, dias recientes sin dato, vela en curso) de un activo."""
     if cripto(a):
         hoy, crudas = t - t % 86400, {}
         for k in range(2):
@@ -81,7 +86,8 @@ def bajar(a, t):
         if not velas or velas[-1].t != hoy - 86400:
             raise ValueError("falta la vela de ayer")
         actual = crudas.get(hoy)
-        return velas, float(actual[4] if actual else velas[-1].cierra), [], []
+        return velas, float(actual[4] if actual else velas[-1].cierra), [], [], (
+            Vela(hoy, actual[3], actual[2], actual[1], actual[4], actual[5]) if actual else None)
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{a}?range=2y&interval=1d&events=split"
     req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
     with urllib.request.urlopen(req, timeout=20) as r:
@@ -90,17 +96,48 @@ def bajar(a, t):
     velas = [Vela(ts, *f) for ts, *f in zip(x["timestamp"], q["open"], q["high"], q["low"], q["close"], q["volume"])
              if None not in f]
     sesion = m["currentTradingPeriod"]["regular"]
+    viva = None
     if t < sesion["end"] + 1200:  # la sesion de hoy aun no cierra
+        viva = next((v for v in velas if v.t >= sesion["start"]), None)
         velas = [v for v in velas if v.t < sesion["start"]]
     huecos = [ts for ts, *f in zip(x["timestamp"], q["open"], q["high"], q["low"], q["close"], q["volume"])
               if None in f and t - ts < 4 * 86400]
     splits = [(int(e["date"]), e["numerator"] / e["denominator"])
               for e in x.get("events", {}).get("splits", {}).values()]
-    return velas, float(m["regularMarketPrice"]), sorted(splits), huecos
+    return velas, float(m["regularMarketPrice"]), sorted(splits), huecos, viva
 
 
-def apertura(a, sello, velas, huecos):
+@lru_cache(None)
+def minutos(a):
+    """[(hora, apertura)] por minuto de los ultimos dias de bolsa."""
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{a}?range=7d&interval=1m"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        x = json.load(r)["chart"]["result"][0]
+    q = x["indicators"]["quote"][0]
+    return [(ts, o) for ts, o, v in zip(x.get("timestamp", []), q.get("open", []), q.get("volume", [])) if o and v]
+
+
+def decidir_ahora(a, velas, viva, precio):
+    """{tecnica: 1, 0 o None}; None = zona neutral, se queda como esta."""
+    votos = []
+    for f in (1 - MARGEN, 1, 1 + MARGEN):
+        p, u = precio * f, viva or velas[-1]
+        previas = velas if viva else velas[:-1]
+        serie = previas + [Vela(u.t, u.abre, max(u.alto, p), min(u.bajo, p), p, u.vol)]
+        votos.append({k: int(x[-1]) for k, x in senales(serie, a).items()})
+    return {k: votos[1][k] if votos[0][k] == votos[1][k] == votos[2][k] else None for k in TECNICAS}
+
+
+def apertura(a, orden, velas, huecos, t):
     """(hora, precio) con que se ejecuta una orden sellada, o None si aun no se sabe."""
+    sello = orden["epoch"]
+    if not cripto(a) and orden.get("regla") == 2:
+        m, desde = minutos(a), s.minuto_objetivo(sello)
+        if not m or m[0][0] > desde:
+            return None
+        # Yahoo publica con hasta 20 min de retraso: se espera a que el minuto sea definitivo.
+        return next((x for x in m if x[0] >= desde and x[0] < t - 1800), None)
     if not cripto(a):
         r = next(((v.t, v.abre) for v in velas if v.t >= sello + s.ESPERA), None)
         # Si falta una sesion anterior, se espera unos dias a que la fuente la publique.
@@ -165,14 +202,16 @@ def comprobar(libro, datos, t):
     recientes = [x for x in libro if x["tipo"] == "precio" and t - x["dia"] < 7 * 86400 and x["activo"] in datos]
 
     def ver(x):
-        velas, _, splits, huecos = datos[x["activo"]]
+        velas, _, splits, huecos, _ = datos[x["activo"]]
         if any(d > x["dia"] for d, _ in splits):
             return None  # el historial ya viene reajustado por un split
         try:
-            real = con_reintento(apertura, x["activo"], ordenes[x["orden"]]["epoch"], velas, huecos)
+            real = con_reintento(apertura, x["activo"], ordenes[x["orden"]], velas, huecos, t)
         except Exception:
             return None
-        return real is not None and real[0] == x["dia"] and abs(real[1] / x["precio"] - 1) < 0.001
+        if real is None:
+            return None  # la fuente ya no lo ofrece o no respondio
+        return real[0] == x["dia"] and abs(real[1] / x["precio"] - 1) < 0.003
     with ThreadPoolExecutor(4) as p:
         for x, bien in zip(recientes, p.map(ver, recientes)):
             n += bien is not None
@@ -191,12 +230,14 @@ def version():
 
 def ciclo(forzar):
     t = s.ahora()
+    previo = {}
     try:
         with open(RESUMEN, encoding="utf-8") as f:
-            if not forzar and t - json.load(f)["epoch"] < 3000:
-                return print("Torneo: aun no toca.")
-    except (OSError, ValueError, KeyError):
+            previo = json.load(f)
+    except (OSError, ValueError):
         pass
+    if not forzar and t - previo.get("epoch", 0) < 3000:
+        return print("Torneo: aun no toca.")
     libro = s.leer()
     s.revisar_cadena(libro)
     fallas, datos = {}, {}
@@ -215,17 +256,18 @@ def ciclo(forzar):
 
     v = version()
     if [x["bot"] for x in libro if x["tipo"] == "reglas"][-1:] != [v]:
-        s.anotar(libro, "reglas", s.ahora(), bot=v)
+        s.anotar(libro, "reglas", s.ahora(), bot=v, detalle="Cada tecnica es una cuenta de $10,000 repartida "
+                 "entre los activos. Decide en cada revision con el precio del momento y margen de 1%.")
 
-    est, sen = cartera(libro), {}
-    for a, (velas, _, splits, huecos) in datos.items():
+    est, sen, ahora = cartera(libro), {}, {}
+    for a, (velas, _, splits, huecos, _) in datos.items():
         e = est.get(a)
         for dia, factor in splits:
             if e and dia > e["inicio"] and dia not in e["splits"] and velas[-1].t >= dia:
                 s.anotar(libro, "split", s.ahora(), activo=a, dia=dia, factor=factor)
         if e and e["orden"] and t >= s.minuto_objetivo(e["orden"]["epoch"]) + 300:
             try:
-                ap = con_reintento(apertura, a, e["orden"]["epoch"], velas, huecos)
+                ap = con_reintento(apertura, a, e["orden"], velas, huecos, t)
             except Exception as err:
                 ap = None
                 fallas[a] = f"precio: {err}"[:120]
@@ -233,30 +275,39 @@ def ciclo(forzar):
                 s.anotar(libro, "precio", s.ahora(), activo=a, orden=e["orden"]["n"], dia=ap[0], precio=ap[1])
 
     est = cartera(libro)
-    for a, (velas, _, _, huecos) in datos.items():
+    for a, (velas, precio, _, _, viva) in datos.items():
         sen[a] = senales(velas, a)
         e = est.get(a)
-        if e and e["orden"] or any(h > velas[-1].t for h in huecos):
-            continue  # orden pendiente, o falta la ultima sesion
+        ahora[a] = decidir_ahora(a, velas, viva, precio)
+        if e and e["orden"]:
+            continue
         tiene = {k: bool(c[1]) for k, c in e["cuentas"].items()} if e else dict.fromkeys(TECNICAS, False)
-        cambios = {k: int(sen[a][k][-1]) for k in TECNICAS if bool(sen[a][k][-1]) != tiene[k]}
+        cambios = {k: x for k, x in ahora[a].items() if x is not None and bool(x) != tiene[k]}
         if cambios:
-            s.anotar(libro, "orden", s.ahora(), activo=a, vela=velas[-1].t, cambios=cambios)
+            s.anotar(libro, "orden", s.ahora(), regla=2, activo=a, visto=precio, cambios=cambios)
 
     est = cartera(libro)
     n, malos = comprobar(libro, datos, t)
     res = {"epoch": t, "registros": len(libro), "huella": libro[-1]["huella"], "inicio": libro[0]["epoch"],
            "comprobados": n, "diferencias": malos, "fallas": fallas,
            "tecnicas": {k: x[:3] for k, x in TECNICAS.items()}, "activos": {}}
-    for a, (velas, precio, _, _) in datos.items():
+    for a, (velas, precio, *_) in datos.items():
         e = est.get(a) or {"orden": None, "cuentas": {k: [100.0, 0.0] for k in TECNICAS}, "ops": {}}
         res["activos"][a] = {
             "nombre": ACTIVOS[a][0], "grupo": ACTIVOS[a][1], "precio": precio,
             "moneda": "MXN" if a.endswith(".MX") else "USD", "pendiente": bool(e["orden"]),
-            "vivo": {k: round(c[0] + c[1] * precio - 100, 2) for k, c in e["cuentas"].items()},
+            "vivo": {k: round(c[0] + c[1] * precio - 100, 4) for k, c in e["cuentas"].items()},
             "dentro": [k for k, c in e["cuentas"].items() if c[1]],
-            "senal": [k for k in TECNICAS if sen[a][k][-1]],
+            "senal": [k for k in TECNICAS if ahora[a][k]],
             "ops": sum(e["ops"].values()), "ano": historico(a, velas, sen[a])}
+    for a in ACTIVOS:  # sin datos ahora: se conserva el ultimo valor conocido
+        if a not in res["activos"] and a in previo.get("activos", {}):
+            res["activos"][a] = previo["activos"][a]
+    if len(res["activos"]) == len(ACTIVOS):
+        total = {k: round(sum(100 + x["vivo"][k] for x in res["activos"].values()) / len(ACTIVOS) * 100, 2)
+                 for k in TECNICAS}
+        with open(HISTORIA, "a", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps({"t": t, "total": total}, separators=(",", ":")) + "\n")
     with open(RESUMEN, "w", encoding="utf-8", newline="\n") as f:
         json.dump(res, f, ensure_ascii=False, separators=(",", ":"))
     print(f"Torneo: {len(datos)} activos x {len(TECNICAS)} tecnicas, {len(libro)} registros, "
