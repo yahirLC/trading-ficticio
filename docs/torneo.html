@@ -110,7 +110,7 @@ function dibujar(sx){
 }
 $('graf').onpointermove=$('graf').onpointerdown=e=>{if(puntos.length<2)return;const x=e.clientX-$('graf').getBoundingClientRect().left;dibujar(puntos.reduce((a,b)=>Math.abs(X(b.t)-x)<Math.abs(X(a.t)-x)?b:a))};
 $('graf').onpointerleave=()=>puntos.length>1&&dibujar();addEventListener('resize',()=>sel&&puntos.length>1&&dibujar());
-function ver(t,k){sel=[t,k];pintar();$('det').scrollIntoView({behavior:'smooth'});$('det').focus({preventScroll:true})}
+function ver(t,k,modo='smooth'){sel=[t,k];pintar();$('det').scrollIntoView({behavior:modo});$('det').focus({preventScroll:true})}
 const lineas=t=>t.trim().split('\n').filter(Boolean).map(x=>JSON.parse(x));
 async function traer(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error(u+' '+r.status);return r.text()}
 async function cargar(){try{
@@ -121,7 +121,7 @@ async function cargar(){try{
   if(nuevo)$('grupo').append(...[...new Set(Object.values(D.activos).map(x=>x.grupo))].map(g=>new Option(g,g)));
   const viejo=Date.now()/1000-D.epoch>3*3600,fa=Object.keys(D.fallas);
   $('control').textContent=(D.diferencias.length?'⚠ Precios que no coinciden: '+D.diferencias.join(', ')+'. ':D.comprobados?`✓ ${D.comprobados} precios de los últimos 7 días comprobados, sin diferencias. `:'Aún no hay precios de ejecución por comprobar. ')+(viejo?'⚠ Lleva horas sin actualizarse. ':'')+`Actualizado: ${fecha(D.epoch)}. ${D.registros} registros sellados.`+(fa.length?' Sin datos ahora: '+fa.join(', ')+'.':'')+' No se cuentan dividendos ni tipo de cambio: cada activo suma por su cambio porcentual.';
-  pintar();$('error').hidden=true}catch(e){$('error').hidden=false;$('error').textContent='No se pudieron cargar las cuentas. Se intentará de nuevo solo.';console.error(e)}}
+  const ir=location.hash.slice(1);if(nuevo&&D.tecnicas[ir])ver('t',ir,'instant');else pintar();$('error').hidden=true}catch(e){$('error').hidden=false;$('error').textContent='No se pudieron cargar las cuentas. Se intentará de nuevo solo.';console.error(e)}}
 $('modo').onchange=$('grupo').onchange=pintar;cargar();setInterval(()=>document.hidden||cargar(),300000);
 </script>
 </body>

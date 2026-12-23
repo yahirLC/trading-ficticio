@@ -25,13 +25,22 @@ section{background:var(--sup);border:1px solid var(--linea);border-radius:12px;p
 ol{list-style:none;margin:0;padding:0}li{padding:12px 0;border-top:1px solid var(--linea)}li:first-child{border:0;padding-top:0}
 li p{margin:4px 0 0;overflow-wrap:anywhere}code{font-size:.72rem;color:var(--t2);overflow-wrap:anywhere}
 #error{margin-top:16px}
+#suma{font-size:2rem;font-weight:650;line-height:1.2}
+.cta{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:10px 0;border-top:1px solid var(--linea);color:inherit;text-decoration:none}
+a.cta:hover{background:var(--fondo)}.cta small{display:block;color:var(--t2);font-size:.78rem}
+.cta b{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}.cta b small{font-weight:400}
+.sube{color:#006c10!important}.baja{color:#b82a2b!important}
+@media(prefers-color-scheme:dark){.sube{color:#0aac23!important}.baja{color:#eb6263!important}}
+h1.m{font-size:1.2rem;margin-top:32px}
 </style>
 </head>
 <body>
 <main>
 <h1>Experimento de trading con dinero ficticio</h1>
-<div class="nota">Precios reales de BTC-USD en Coinbase. No es una recomendación de inversión. <a href="torneo.html" style="color:var(--s1)">Ver las cuentas por técnica →</a></div>
+<div class="nota">Precios reales de Coinbase y Yahoo Finance. No es una recomendación de inversión. <a href="torneo.html" style="color:var(--s1)">Comparar técnicas y activos →</a></div>
 <div id="error" role="alert" hidden></div>
+<section id="todas" hidden><h2>Todas las cuentas</h2><div id="suma"></div><p class="sub" id="sumad" style="margin:0 0 12px"></p><div id="cuentas"></div><p class="sub" id="cuando" style="margin:12px 0 0"></p></section>
+<h1 class="m" id="madre">Cuenta madre</h1><div class="sub">Solo Bitcoin, con cuatro medias.</div>
 <div id="total">…</div>
 <div id="cambio" class="sub"></div>
 <section class="datos">
@@ -51,9 +60,9 @@ li p{margin:4px 0 0;overflow-wrap:anywhere}code{font-size:.72rem;color:var(--t2)
 <script>
 const API='https://api.exchange.coinbase.com/products/BTC-USD/',$=i=>document.getElementById(i);
 const usd=(x,d=2)=>x.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:d,maximumFractionDigits:d});
-const pct=x=>(x>=0?'+':'−')+Math.abs(x*100).toFixed(2)+'%';
+const pct=x=>{const a=Math.abs(x*100).toFixed(2);return(+a?x>0?'+':'−':'')+a+'%'};
 const fecha=t=>new Date(t*1000).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
-let libro=[],velas=[],precio,pulso,puntos=[];
+let libro=[],velas=[],precio,pulso,puntos=[],torneo;
 async function traer(u,texto){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error(u+' '+r.status);return texto?r.text():r.json()}
 function cartera(t){ // saldos vigentes en el instante t
   const ini=libro[0],ej=libro.filter(r=>r.tipo=='ejecucion');
@@ -64,7 +73,7 @@ function cartera(t){ // saldos vigentes en el instante t
 function valor(t,p){const c=cartera(t);return{t,bot:c.usd+c.btc*p,ref:c.ref==null?libro[0].capital:c.ref*p}}
 async function cargarLibro(){
   libro=(await traer('libro.jsonl',true)).trim().split('\n').map(x=>JSON.parse(x));
-  pulso=await traer('pulso.json').catch(()=>null);
+  pulso=await traer('pulso.json').catch(()=>null);torneo=await traer('torneo.json').catch(()=>torneo);
   const ini=libro[0].epoch,dias=(Date.now()/1000-ini)/86400,g=dias<12?3600:dias<70?21600:86400;
   velas=(await traer(API+'candles?granularity='+g)).map(v=>({t:v[0]+g,p:v[4]})).filter(v=>v.t>ini&&v.t<Date.now()/1000).sort((a,b)=>a.t-b.t);
 }
@@ -75,7 +84,7 @@ function pintar(){
   $('cambio').textContent=`${pct(v.bot/cap-1)} desde ${usd(cap,0)} · ${pct((v.bot-v.ref)/cap)} frente a comprar y mantener`;
   $('precio').textContent=usd(precio);$('usd').textContent=usd(c.usd);$('btc').textContent=usd(c.btc*precio);$('ref').textContent=usd(v.ref);
   puntos=[{t:libro[0].epoch,bot:cap,ref:cap},...velas.map(x=>valor(x.t,x.p)),v];
-  dibujar();
+  dibujar();cuentas(v.bot);
   $('lista').replaceChildren(...libro.map((r,i)=>({r,sig:libro[i+1]})).filter(x=>x.r.tipo!='ejecucion').reverse().map(({r,sig})=>{
     const li=document.createElement('li'),b=document.createElement('b'),d=document.createElement('div'),p=document.createElement('p');
     b.textContent=r.tipo=='inicio'?'Cuenta abierta con '+usd(r.capital,0):r.tipo=='reglas'?'Reglas actualizadas':`Objetivo: ${r.objetivo}% en Bitcoin`;
@@ -84,6 +93,18 @@ function pintar(){
   const viejo=pulso&&t-pulso.epoch>3*3600;
   $('pulso').textContent=pulso?`${viejo?'⚠ El bot lleva horas sin reportarse. ':'✓ Auditoría correcta. '}Último reporte: ${fecha(pulso.epoch)}`:'El bot en la nube todavía no se ha reportado.';
   $('huella').textContent=libro.at(-1).huella;
+}
+function cuentas(madre){
+  $('todas').hidden=!torneo;if(!torneo)return;
+  const A=Object.values(torneo.activos),fs=Object.entries(torneo.tecnicas).map(([k,[n,f]])=>({n,f,v:A.reduce((s,x)=>s+100+x.vivo[k],0)/A.length*100,u:'torneo.html#'+k}));
+  fs.push({n:'Cuenta madre',f:'Solo Bitcoin',v:madre,u:'#madre'});fs.sort((a,b)=>b.v-a.v);
+  const dif=x=>{const r=Math.round(x*100)/100;return{t:(r>0?'▲ +':r<0?'▼ −':'')+usd(Math.abs(r)),c:r>0?'sube':r<0?'baja':''}};
+  const suma=fs.reduce((s,x)=>s+x.v,0),ini=fs.length*1e4,d=dif(suma-ini);
+  $('suma').textContent=usd(suma);
+  $('sumad').textContent=`${d.t} (${pct(suma/ini-1)}) entre ${fs.length} cuentas que empezaron con $10,000 · ${fs.filter(x=>x.v>=10000.005).length} ganando, ${fs.filter(x=>x.v<9999.995).length} perdiendo`;
+  $('cuentas').replaceChildren(...fs.map(x=>{const a=document.createElement('a'),n=document.createElement('span'),s=document.createElement('small'),b=document.createElement('b'),e=document.createElement('small'),q=dif(x.v-1e4);
+    a.className='cta';a.href=x.u;n.textContent=x.n;s.textContent=x.f;n.append(s);b.textContent=usd(x.v);e.className=q.c;e.textContent=`${q.t} (${pct(x.v/1e4-1)})`;b.append(e);a.append(n,b);return a}));
+  $('cuando').textContent=`Las cuentas por técnica se actualizan cada hora; última vez: ${fecha(torneo.epoch)}. Toca una para ver su detalle.`;
 }
 let X;
 function dibujar(sel){
