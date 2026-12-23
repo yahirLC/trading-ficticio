@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Experimento de trading ficticio</title>
+<style>
+:root{color-scheme:light dark;--fondo:#f5f5f3;--sup:#fff;--t1:#191919;--t2:#666;--linea:#e4e4e1;--s1:#257de0;--s2:#f47230}
+@media(prefers-color-scheme:dark){:root{--fondo:#101010;--sup:#191919;--t1:#efefef;--t2:#9c9c9c;--linea:#303030;--s1:#338ced;--s2:#e76624}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fondo);color:var(--t1);font:16px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:20px 16px 48px}
+h1{font-size:1.05rem;margin:0}h2{font-size:1rem;margin:0 0 12px}
+.nota,.sub{color:var(--t2);font-size:.875rem}
+section{background:var(--sup);border:1px solid var(--linea);border-radius:12px;padding:16px;margin-top:16px}
+#total{font-size:2.6rem;font-weight:650;line-height:1.15;margin-top:18px}
+.datos{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(min-width:600px){.datos{grid-template-columns:repeat(4,1fr)}}
+.datos b{display:block;font-size:1.1rem}
+.ley{display:flex;gap:16px;flex-wrap:wrap;font-size:.875rem;color:var(--t2);margin-bottom:8px}
+.ley i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
+#graf{position:relative;touch-action:pan-y}svg{display:block;width:100%}
+#tip{position:absolute;top:0;pointer-events:none;background:var(--sup);border:1px solid var(--linea);border-radius:8px;padding:6px 9px;font-size:.8rem;white-space:nowrap}
+ol{list-style:none;margin:0;padding:0}li{padding:12px 0;border-top:1px solid var(--linea)}li:first-child{border:0;padding-top:0}
+li p{margin:4px 0 0;overflow-wrap:anywhere}code{font-size:.72rem;color:var(--t2);overflow-wrap:anywhere}
+#error{margin-top:16px}
+</style>
+</head>
+<body>
+<main>
+<h1>Experimento de trading con dinero ficticio</h1>
+<div class="nota">Precios reales de BTC-USD en Coinbase. No es una recomendación de inversión.</div>
+<div id="error" role="alert" hidden></div>
+<div id="total">…</div>
+<div id="cambio" class="sub"></div>
+<section class="datos">
+<div><span class="sub">Bitcoin ahora</span><b id="precio">…</b></div>
+<div><span class="sub">Efectivo</span><b id="usd">…</b></div>
+<div><span class="sub">En Bitcoin</span><b id="btc">…</b></div>
+<div><span class="sub">Comprar y mantener</span><b id="ref">…</b></div>
+</section>
+<section>
+<h2>Valor de la cuenta</h2>
+<div class="ley"><span><i style="background:var(--s1)"></i>Bot</span><span><i style="background:var(--s2)"></i>Comprar y mantener</span></div>
+<div id="graf"><svg id="svg" role="img" aria-label="Valor del bot frente a comprar y mantener"></svg><div id="tip" hidden></div></div>
+</section>
+<section><h2>Movimientos</h2><ol id="lista"></ol></section>
+<section><h2>Control</h2><div id="pulso" class="sub"></div><p class="sub">Última huella del libro:</p><code id="huella"></code></section>
+</main>
+<script>
+const API='https://api.exchange.coinbase.com/products/BTC-USD/',$=i=>document.getElementById(i);
+const usd=(x,d=2)=>x.toLocaleString('en-US',{style:'currency',currency:'USD',minimumFractionDigits:d,maximumFractionDigits:d});
+const pct=x=>(x>=0?'+':'−')+Math.abs(x*100).toFixed(2)+'%';
+const fecha=t=>new Date(t*1000).toLocaleString('es-MX',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+let libro=[],velas=[],precio,pulso,puntos=[];
+async function traer(u,texto){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error(u+' '+r.status);return texto?r.text():r.json()}
+function cartera(t){ // saldos vigentes en el instante t
+  const ini=libro[0],ej=libro.filter(r=>r.tipo=='ejecucion');
+  const u=ej.filter(r=>r.vela<=t).pop();
+  const ref=ej[0]&&ej[0].vela<=t?ini.capital/(1+ini.comision)/(ej[0].precio*(1+ini.deslizamiento)):null;
+  return {usd:u?u.usd:ini.capital,btc:u?u.btc:0,ref};
+}
+function valor(t,p){const c=cartera(t);return{t,bot:c.usd+c.btc*p,ref:c.ref==null?libro[0].capital:c.ref*p}}
+async function cargarLibro(){
+  libro=(await traer('libro.jsonl',true)).trim().split('\n').map(x=>JSON.parse(x));
+  pulso=await traer('pulso.json').catch(()=>null);
+  const ini=libro[0].epoch,dias=(Date.now()/1000-ini)/86400,g=dias<12?3600:dias<70?21600:86400;
+  velas=(await traer(API+'candles?granularity='+g)).map(v=>({t:v[0]+g,p:v[4]})).filter(v=>v.t>ini&&v.t<Date.now()/1000).sort((a,b)=>a.t-b.t);
+}
+async function cargarPrecio(){precio=+(await traer(API+'ticker')).price}
+function pintar(){
+  const t=Date.now()/1000,cap=libro[0].capital,c=cartera(t),v=valor(t,precio);
+  $('total').textContent=usd(v.bot);
+  $('cambio').textContent=`${pct(v.bot/cap-1)} desde ${usd(cap,0)} · ${pct((v.bot-v.ref)/cap)} frente a comprar y mantener`;
+  $('precio').textContent=usd(precio);$('usd').textContent=usd(c.usd);$('btc').textContent=usd(c.btc*precio);$('ref').textContent=usd(v.ref);
+  puntos=[{t:libro[0].epoch,bot:cap,ref:cap},...velas.map(x=>valor(x.t,x.p)),v];
+  dibujar();
+  $('lista').replaceChildren(...libro.map((r,i)=>({r,sig:libro[i+1]})).filter(x=>x.r.tipo!='ejecucion').reverse().map(({r,sig})=>{
+    const li=document.createElement('li'),b=document.createElement('b'),d=document.createElement('div'),p=document.createElement('p');
+    b.textContent=r.tipo=='inicio'?'Cuenta abierta con '+usd(r.capital,0):r.tipo=='reglas'?'Reglas actualizadas':`Objetivo: ${r.objetivo}% en Bitcoin`;
+    d.className='sub';d.textContent=fecha(r.epoch)+(r.tipo!='decision'?'':sig?` · ejecutada a ${usd(sig.precio)} · comisión ${usd(sig.comision)}`:' · sellada, pendiente de ejecutar');
+    p.textContent=r.motivo||r.detalle||'';li.append(b,d,p);return li}));
+  const viejo=pulso&&t-pulso.epoch>3*3600;
+  $('pulso').textContent=pulso?`${viejo?'⚠ El bot lleva horas sin reportarse. ':'✓ Auditoría correcta. '}Último reporte: ${fecha(pulso.epoch)}`:'El bot en la nube todavía no se ha reportado.';
+  $('huella').textContent=libro.at(-1).huella;
+}
+let X;
+function dibujar(sel){
+  const W=$('graf').clientWidth,H=240,m={l:58,r:8,t:10,b:24},a=puntos[0].t,z=puntos.at(-1).t;
+  const vs=puntos.flatMap(p=>[p.bot,p.ref]);let lo=Math.min(...vs),hi=Math.max(...vs),e=Math.max((hi-lo)*.1,5);lo-=e;hi+=e;
+  X=t=>m.l+(t-a)/(z-a||1)*(W-m.l-m.r);const Y=v=>m.t+(hi-v)/(hi-lo)*(H-m.t-m.b);
+  let s='';
+  for(let i=0;i<4;i++){const v=lo+(hi-lo)*(i+.5)/4;s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--linea)"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="var(--t2)">${usd(v,0)}</text>`}
+  s+=`<text x="${m.l}" y="${H-6}" font-size="11" fill="var(--t2)">${fecha(a)}</text><text x="${W-m.r}" y="${H-6}" text-anchor="end" font-size="11" fill="var(--t2)">ahora</text>`;
+  for(const[k,col]of[['ref','--s2'],['bot','--s1']])s+=`<polyline fill="none" stroke="var(${col})" stroke-width="2" stroke-linejoin="round" points="${puntos.map(p=>X(p.t)+','+Y(p[k])).join(' ')}"/>`;
+  if(sel){s+=`<line x1="${X(sel.t)}" x2="${X(sel.t)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--t2)"/>`;
+    for(const[k,col]of[['ref','--s2'],['bot','--s1']])s+=`<circle cx="${X(sel.t)}" cy="${Y(sel[k])}" r="4" fill="var(${col})" stroke="var(--sup)" stroke-width="2"/>`}
+  $('svg').setAttribute('viewBox',`0 0 ${W} ${H}`);$('svg').innerHTML=s;
+  $('tip').hidden=!sel;
+  if(sel){$('tip').innerText=`${fecha(sel.t)}\nBot: ${usd(sel.bot)}\nMantener: ${usd(sel.ref)}`;const w=$('tip').offsetWidth;$('tip').style.left=Math.max(0,Math.min(W-w,X(sel.t)<W/2?X(sel.t)+10:X(sel.t)-w-10))+'px'}
+}
+function mover(e){if(!puntos.length)return;const x=e.clientX-$('graf').getBoundingClientRect().left;dibujar(puntos.reduce((a,b)=>Math.abs(X(b.t)-x)<Math.abs(X(a.t)-x)?b:a))}
+$('graf').onpointermove=$('graf').onpointerdown=mover;$('graf').onpointerleave=()=>puntos.length&&dibujar();
+addEventListener('resize',()=>puntos.length&&dibujar());
+async function ciclo(todo){try{await Promise.all([todo&&cargarLibro(),cargarPrecio()]);pintar();$('error').hidden=true}
+  catch(e){$('error').hidden=false;$('error').textContent='No se pudieron actualizar los datos. Se intentará de nuevo solo.';console.error(e)}}
+let n=0;ciclo(true);setInterval(()=>{if(!document.hidden)ciclo(!libro.length||++n%10==0)},30000);
+</script>
+</body>
+</html>
